@@ -117,7 +117,10 @@ async function request<T>(
     response = await fetch(url, { signal, headers: { Accept: 'application/json' } })
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error
-    throw new ApiError(0, 'Не вдалося зʼєднатися із сервером. Перевірте, чи запущено бекенд.')
+    throw new ApiError(
+      0,
+      'Не вдалося зʼєднатися із сервером. Перевірте, чи запущено бекенд.',
+    )
   }
 
   const body: unknown = await response.json().catch(() => null)
