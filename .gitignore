@@ -1,1 +1,22 @@
 PLAN.md
+
+# Залежності та збірки
+node_modules/
+dist/
+coverage/
+
+# База даних
+*.db
+*.db-journal
+backend/data/
+
+# Оточення
+.env
+.env.*
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+*.log
