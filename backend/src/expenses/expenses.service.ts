@@ -12,6 +12,11 @@ import {
 } from './dto/expense-filter.dto';
 import { ExpenseListResponseDto } from './dto/expense-list-response.dto';
 import { ExpenseResponseDto } from './dto/expense-response.dto';
+import {
+  CarStatsDto,
+  CategoryStatsDto,
+  ExpenseStatsResponseDto,
+} from './dto/expense-stats-response.dto';
 import { Expense } from './entities/expense.entity';
 
 /** Білий список колонок сортування: значення з запиту в SQL не потрапляє. */
@@ -20,6 +25,19 @@ const SORT_COLUMNS: Record<ExpenseSortField, string> = {
   amount: 'e.amount',
   category: 'e.category',
 };
+
+interface CategoryStatsRow {
+  category: string;
+  count: number | string;
+  totalCents: number | string;
+}
+
+interface CarStatsRow {
+  slug: string;
+  name: string;
+  count: number | string;
+  totalCents: number | string;
+}
 
 interface TotalsRow {
   total: number | string;
@@ -61,6 +79,57 @@ export class ExpensesService {
       page,
       limit,
       totalAmount: centsToAmount(totals?.totalCents),
+    };
+  }
+
+  /** Унікальні категорії з БД, відсортовані. */
+  async findCategories(): Promise<string[]> {
+    const rows = await this.expenses
+      .createQueryBuilder('e')
+      .select('DISTINCT e.category', 'category')
+      .orderBy('e.category', 'ASC')
+      .getRawMany<{ category: string }>();
+    return rows.map((row) => row.category);
+  }
+
+  /** Кількість і сума витрат за категоріями та машинами (GROUP BY у SQL). */
+  async getStats(
+    filter: BaseExpenseFilterDto,
+  ): Promise<ExpenseStatsResponseDto> {
+    const byCategoryQuery = this.filteredQuery(filter)
+      .select('e.category', 'category')
+      .addSelect('COUNT(e.id)', 'count')
+      .addSelect(sumCentsSql('e.amount'), 'totalCents')
+      .groupBy('e.category')
+      .orderBy('"totalCents"', 'DESC')
+      .addOrderBy('e.category', 'ASC');
+
+    const byCarQuery = this.filteredQuery(filter)
+      .select('c.slug', 'slug')
+      .addSelect('c.name', 'name')
+      .addSelect('COUNT(e.id)', 'count')
+      .addSelect(sumCentsSql('e.amount'), 'totalCents')
+      .groupBy('c.id')
+      .orderBy('"totalCents"', 'DESC')
+      .addOrderBy('c.name', 'ASC');
+
+    const [categoryRows, carRows] = await Promise.all([
+      byCategoryQuery.getRawMany<CategoryStatsRow>(),
+      byCarQuery.getRawMany<CarStatsRow>(),
+    ]);
+
+    return {
+      byCategory: categoryRows.map((row): CategoryStatsDto => ({
+        category: row.category,
+        count: Number(row.count),
+        total: centsToAmount(row.totalCents),
+      })),
+      byCar: carRows.map((row): CarStatsDto => ({
+        slug: row.slug,
+        name: row.name,
+        count: Number(row.count),
+        total: centsToAmount(row.totalCents),
+      })),
     };
   }
 
