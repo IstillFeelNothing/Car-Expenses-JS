@@ -226,3 +226,17 @@ h1 {
 .sort-button.active .sort-arrow {
   opacity: 1;
 }
+
+/* Пагінація */
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.pagination-info {
+  font-variant-numeric: tabular-nums;
+  color: #3e4c59;
+}

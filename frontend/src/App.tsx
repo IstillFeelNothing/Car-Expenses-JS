@@ -12,6 +12,7 @@ import {
 } from './api'
 import { ExpensesTable } from './components/ExpensesTable'
 import { Filters } from './components/Filters'
+import { Pagination } from './components/Pagination'
 import { Summary } from './components/Summary'
 
 const EMPTY_FILTERS: ExpenseFilters = {
@@ -77,6 +78,10 @@ function App() {
     }))
   }
 
+  const changePage = (page: number) => {
+    setQuery((prev) => ({ ...prev, page }))
+  }
+
   const resetFilters = () => {
     setQuery((prev) => ({ ...prev, ...EMPTY_FILTERS, page: 1 }))
   }
@@ -100,6 +105,11 @@ function App() {
             sort={query.sort}
             order={query.order}
             onSort={changeSort}
+          />
+          <Pagination
+            page={query.page}
+            totalPages={Math.ceil(data.total / query.limit)}
+            onPageChange={changePage}
           />
         </>
       )}
