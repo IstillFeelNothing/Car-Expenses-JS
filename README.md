@@ -1,8 +1,7 @@
 # Car Expenses
 
-Вебсервіс для обліку витрат на автомобілі. Це перенесення проєкту
-[IstillFeelNothing/Car-Expenses](https://github.com/IstillFeelNothing/Car-Expenses)
-із Symfony на JavaScript-стек. Дані зберігаються в SQLite і доступні двома шляхами:
+Вебсервіс для обліку витрат на автомобілі.
+ Дані зберігаються в SQLite і доступні двома шляхами:
 
 - JSON API на **NestJS** з фільтрами, сортуванням і пагінацією;
 - односторінковий фронтенд на **React**, який читає цей API.
