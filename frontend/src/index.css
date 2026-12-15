@@ -200,3 +200,29 @@ h1 {
     grid-column: auto;
   }
 }
+
+.sort-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.sort-button:hover,
+.sort-button.active {
+  color: #3446a8;
+}
+
+.sort-arrow {
+  font-size: 0.75rem;
+  opacity: 0.5;
+}
+
+.sort-button.active .sort-arrow {
+  opacity: 1;
+}

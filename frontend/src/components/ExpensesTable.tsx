@@ -1,22 +1,68 @@
-import type { Expense } from '../api'
+import type { Expense, SortField, SortOrder } from '../api'
 import { formatDate, formatMoney } from '../format'
 
 interface ExpensesTableProps {
   items: Expense[]
+  sort: SortField
+  order: SortOrder
+  onSort: (field: SortField) => void
 }
 
-export function ExpensesTable({ items }: ExpensesTableProps) {
+interface SortableHeaderProps {
+  field: SortField
+  label: string
+  sort: SortField
+  order: SortOrder
+  onSort: (field: SortField) => void
+  className?: string
+}
+
+function SortableHeader({
+  field,
+  label,
+  sort,
+  order,
+  onSort,
+  className,
+}: SortableHeaderProps) {
+  const active = sort === field
+  const ariaSort = active ? (order === 'asc' ? 'ascending' : 'descending') : 'none'
+  const arrow = active ? (order === 'asc' ? '▲' : '▼') : '↕'
+
+  return (
+    <th scope="col" aria-sort={ariaSort} className={className}>
+      <button
+        type="button"
+        className={`sort-button${active ? ' active' : ''}`}
+        onClick={() => onSort(field)}
+        title="Змінити сортування"
+      >
+        {label}
+        <span className="sort-arrow" aria-hidden="true">
+          {arrow}
+        </span>
+      </button>
+    </th>
+  )
+}
+
+export function ExpensesTable({ items, sort, order, onSort }: ExpensesTableProps) {
+  const headerProps = { sort, order, onSort }
+
   return (
     <div className="table-wrap">
       <table className="expenses-table">
         <thead>
           <tr>
-            <th scope="col">Дата</th>
+            <SortableHeader field="date" label="Дата" {...headerProps} />
             <th scope="col">Машина</th>
-            <th scope="col">Категорія</th>
-            <th scope="col" className="num">
-              Сума
-            </th>
+            <SortableHeader field="category" label="Категорія" {...headerProps} />
+            <SortableHeader
+              field="amount"
+              label="Сума"
+              className="num"
+              {...headerProps}
+            />
             <th scope="col">Опис</th>
           </tr>
         </thead>

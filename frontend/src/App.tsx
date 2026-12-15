@@ -8,6 +8,7 @@ import {
   type ExpenseFilters,
   type ExpenseList,
   type ExpenseQuery,
+  type SortField,
 } from './api'
 import { ExpensesTable } from './components/ExpensesTable'
 import { Filters } from './components/Filters'
@@ -56,6 +57,26 @@ function App() {
     setQuery((prev) => ({ ...prev, ...patch, page: 1 }))
   }
 
+  /**
+   * Клік по тій самій колонці змінює напрям, по іншій — сортує за нею
+   * (дата й сума спершу за спаданням, категорія — за алфавітом).
+   */
+  const changeSort = (field: SortField) => {
+    setQuery((prev) => ({
+      ...prev,
+      sort: field,
+      order:
+        prev.sort === field
+          ? prev.order === 'asc'
+            ? 'desc'
+            : 'asc'
+          : field === 'category'
+            ? 'asc'
+            : 'desc',
+      page: 1,
+    }))
+  }
+
   const resetFilters = () => {
     setQuery((prev) => ({ ...prev, ...EMPTY_FILTERS, page: 1 }))
   }
@@ -74,7 +95,12 @@ function App() {
       {data && (
         <>
           <Summary total={data.total} totalAmount={data.totalAmount} />
-          <ExpensesTable items={data.items} />
+          <ExpensesTable
+            items={data.items}
+            sort={query.sort}
+            order={query.order}
+            onSort={changeSort}
+          />
         </>
       )}
     </main>
