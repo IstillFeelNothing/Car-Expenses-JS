@@ -1,9 +1,19 @@
 import { useEffect, useState } from 'react'
-import { getExpenses, type ExpenseList, type ExpenseQuery } from './api'
+import {
+  getCars,
+  getCategories,
+  getCountries,
+  getExpenses,
+  type Car,
+  type ExpenseFilters,
+  type ExpenseList,
+  type ExpenseQuery,
+} from './api'
 import { ExpensesTable } from './components/ExpensesTable'
+import { Filters } from './components/Filters'
 import { Summary } from './components/Summary'
 
-const INITIAL_QUERY: ExpenseQuery = {
+const EMPTY_FILTERS: ExpenseFilters = {
   car: '',
   country: '',
   category: '',
@@ -12,6 +22,10 @@ const INITIAL_QUERY: ExpenseQuery = {
   minAmount: '',
   maxAmount: '',
   search: '',
+}
+
+const INITIAL_QUERY: ExpenseQuery = {
+  ...EMPTY_FILTERS,
   sort: 'date',
   order: 'desc',
   page: 1,
@@ -19,15 +33,44 @@ const INITIAL_QUERY: ExpenseQuery = {
 }
 
 function App() {
+  const [query, setQuery] = useState<ExpenseQuery>(INITIAL_QUERY)
   const [data, setData] = useState<ExpenseList | null>(null)
+  const [cars, setCars] = useState<Car[]>([])
+  const [countries, setCountries] = useState<string[]>([])
+  const [categories, setCategories] = useState<string[]>([])
 
+  // Довідники для випадних списків завантажуються один раз.
   useEffect(() => {
-    getExpenses(INITIAL_QUERY).then(setData).catch(console.error)
+    getCars().then(setCars).catch(console.error)
+    getCountries().then(setCountries).catch(console.error)
+    getCategories().then(setCategories).catch(console.error)
   }, [])
+
+  // Кожна зміна параметрів — новий запит до бекенду.
+  useEffect(() => {
+    getExpenses(query).then(setData).catch(console.error)
+  }, [query])
+
+  /** Будь-яка зміна фільтра повертає на першу сторінку. */
+  const changeFilters = (patch: Partial<ExpenseFilters>) => {
+    setQuery((prev) => ({ ...prev, ...patch, page: 1 }))
+  }
+
+  const resetFilters = () => {
+    setQuery((prev) => ({ ...prev, ...EMPTY_FILTERS, page: 1 }))
+  }
 
   return (
     <main className="container">
       <h1>Витрати на автомобілі</h1>
+      <Filters
+        value={query}
+        cars={cars}
+        countries={countries}
+        categories={categories}
+        onChange={changeFilters}
+        onReset={resetFilters}
+      />
       {data && (
         <>
           <Summary total={data.total} totalAmount={data.totalAmount} />
