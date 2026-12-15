@@ -1,8 +1,14 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { CarsModule } from './cars/cars.module';
 import { databaseConfig } from './config/database.config';
+import { ExpensesModule } from './expenses/expenses.module';
 
 @Module({
-  imports: [TypeOrmModule.forRootAsync({ useFactory: databaseConfig })],
+  imports: [
+    TypeOrmModule.forRootAsync({ useFactory: databaseConfig }),
+    CarsModule,
+    ExpensesModule,
+  ],
 })
 export class AppModule {}
