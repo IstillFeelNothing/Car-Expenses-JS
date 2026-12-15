@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   getCars,
   getCategories,
@@ -14,28 +14,17 @@ import { ExpensesTable } from './components/ExpensesTable'
 import { Filters } from './components/Filters'
 import { Pagination } from './components/Pagination'
 import { Summary } from './components/Summary'
+import { EMPTY_FILTERS, readQueryFromUrl, writeQueryToUrl } from './urlState'
 
-const EMPTY_FILTERS: ExpenseFilters = {
-  car: '',
-  country: '',
-  category: '',
-  dateFrom: '',
-  dateTo: '',
-  minAmount: '',
-  maxAmount: '',
-  search: '',
-}
-
-const INITIAL_QUERY: ExpenseQuery = {
-  ...EMPTY_FILTERS,
-  sort: 'date',
-  order: 'desc',
-  page: 1,
-  limit: 20,
+function isAbortError(error: unknown): boolean {
+  return error instanceof DOMException && error.name === 'AbortError'
 }
 
 function App() {
-  const [query, setQuery] = useState<ExpenseQuery>(INITIAL_QUERY)
+  // Початковий стан береться з URL, тож фільтри переживають перезавантаження.
+  const [query, setQuery] = useState<ExpenseQuery>(() =>
+    readQueryFromUrl(window.location.search),
+  )
   const [data, setData] = useState<ExpenseList | null>(null)
   const [cars, setCars] = useState<Car[]>([])
   const [countries, setCountries] = useState<string[]>([])
@@ -43,26 +32,44 @@ function App() {
 
   // Довідники для випадних списків завантажуються один раз.
   useEffect(() => {
-    getCars().then(setCars).catch(console.error)
-    getCountries().then(setCountries).catch(console.error)
-    getCategories().then(setCategories).catch(console.error)
+    const controller = new AbortController()
+    const { signal } = controller
+    const report = (error: unknown) => {
+      if (!isAbortError(error)) console.error(error)
+    }
+    getCars(signal).then(setCars).catch(report)
+    getCountries(signal).then(setCountries).catch(report)
+    getCategories(signal).then(setCategories).catch(report)
+    return () => controller.abort()
   }, [])
 
-  // Кожна зміна параметрів — новий запит до бекенду.
+  // Стан фільтрів дзеркалиться в адресний рядок.
   useEffect(() => {
-    getExpenses(query).then(setData).catch(console.error)
+    writeQueryToUrl(query)
+  }, [query])
+
+  // Кожна зміна параметрів — новий запит; попередній, якщо ще не завершився,
+  // скасовується, щоб застаріла відповідь не перезаписала свіжу.
+  useEffect(() => {
+    const controller = new AbortController()
+    getExpenses(query, controller.signal)
+      .then(setData)
+      .catch((error: unknown) => {
+        if (!isAbortError(error)) console.error(error)
+      })
+    return () => controller.abort()
   }, [query])
 
   /** Будь-яка зміна фільтра повертає на першу сторінку. */
-  const changeFilters = (patch: Partial<ExpenseFilters>) => {
+  const changeFilters = useCallback((patch: Partial<ExpenseFilters>) => {
     setQuery((prev) => ({ ...prev, ...patch, page: 1 }))
-  }
+  }, [])
 
   /**
    * Клік по тій самій колонці змінює напрям, по іншій — сортує за нею
    * (дата й сума спершу за спаданням, категорія — за алфавітом).
    */
-  const changeSort = (field: SortField) => {
+  const changeSort = useCallback((field: SortField) => {
     setQuery((prev) => ({
       ...prev,
       sort: field,
@@ -76,15 +83,15 @@ function App() {
             : 'desc',
       page: 1,
     }))
-  }
+  }, [])
 
-  const changePage = (page: number) => {
+  const changePage = useCallback((page: number) => {
     setQuery((prev) => ({ ...prev, page }))
-  }
+  }, [])
 
-  const resetFilters = () => {
+  const resetFilters = useCallback(() => {
     setQuery((prev) => ({ ...prev, ...EMPTY_FILTERS, page: 1 }))
-  }
+  }, [])
 
   return (
     <main className="container">

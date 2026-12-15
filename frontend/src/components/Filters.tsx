@@ -1,4 +1,8 @@
+import { useEffect, useState } from 'react'
 import type { Car, ExpenseFilters } from '../api'
+
+/** Затримка перед запитом під час введення пошукового тексту. */
+const SEARCH_DEBOUNCE_MS = 400
 
 interface FiltersProps {
   value: ExpenseFilters
@@ -17,6 +21,23 @@ export function Filters({
   onChange,
   onReset,
 }: FiltersProps) {
+  // Текст пошуку живе локально, а у фільтри потрапляє через 400 мс тиші.
+  const [searchText, setSearchText] = useState(value.search)
+
+  // Синхронізація ззовні: скидання фільтрів або стан з URL.
+  useEffect(() => {
+    setSearchText(value.search)
+  }, [value.search])
+
+  useEffect(() => {
+    if (searchText === value.search) return
+    const timer = window.setTimeout(
+      () => onChange({ search: searchText }),
+      SEARCH_DEBOUNCE_MS,
+    )
+    return () => window.clearTimeout(timer)
+  }, [searchText, value.search, onChange])
+
   return (
     <form
       className="filters"
@@ -114,13 +135,21 @@ export function Filters({
         <input
           type="search"
           placeholder="Наприклад, бак"
-          value={value.search}
-          onChange={(e) => onChange({ search: e.target.value })}
+          value={searchText}
+          onChange={(e) => setSearchText(e.target.value)}
         />
       </label>
 
       <div className="field field-actions">
-        <button type="button" className="button" onClick={onReset}>
+        <button
+          type="button"
+          className="button"
+          onClick={() => {
+            // Скасовує і відкладений пошук, якщо таймер debounce ще не спрацював.
+            setSearchText('')
+            onReset()
+          }}
+        >
           Скинути фільтри
         </button>
       </div>
