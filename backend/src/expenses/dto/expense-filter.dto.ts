@@ -1,3 +1,4 @@
+import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -45,6 +46,11 @@ const AMOUNT_FORMAT = {
 
 /** Фільтри витрат: спільні для /api/expenses і /api/expenses/stats. */
 export class BaseExpenseFilterDto {
+  @ApiPropertyOptional({
+    type: String,
+    description: 'Slug машини; кілька — через кому',
+    example: 'toyota,honda',
+  })
   @IsOptional()
   @Transform(commaSeparatedList)
   @Matches(CAR_SLUG_PATTERN, {
@@ -54,12 +60,21 @@ export class BaseExpenseFilterDto {
   @ArrayMaxSize(50, { message: 'Забагато машин у фільтрі (максимум 50).' })
   car?: string[];
 
+  @ApiPropertyOptional({
+    description: 'Країна (точний збіг)',
+    example: 'Japan',
+  })
   @IsOptional()
   @Transform(trimToUndefined)
   @MaxLength(100, { message: 'Країна не може бути довшою за 100 символів.' })
   @IsString({ message: 'Країна має бути рядком.' })
   country?: string;
 
+  @ApiPropertyOptional({
+    type: String,
+    description: 'Категорія; кілька — через кому',
+    example: 'Пальне',
+  })
   @IsOptional()
   @Transform(commaSeparatedList)
   @MaxLength(50, {
@@ -69,11 +84,19 @@ export class BaseExpenseFilterDto {
   @ArrayMaxSize(50, { message: 'Забагато категорій у фільтрі (максимум 50).' })
   category?: string[];
 
+  @ApiPropertyOptional({
+    description: 'Дата від (включно), РРРР-ММ-ДД',
+    example: '2026-06-01',
+  })
   @IsOptional()
   @Transform(trimToUndefined)
   @IsIsoDate()
   dateFrom?: string;
 
+  @ApiPropertyOptional({
+    description: 'Дата до (включно), РРРР-ММ-ДД',
+    example: '2026-12-31',
+  })
   @IsOptional()
   @Transform(trimToUndefined)
   @IsNotLessThan('dateFrom', {
@@ -82,6 +105,11 @@ export class BaseExpenseFilterDto {
   @IsIsoDate()
   dateTo?: string;
 
+  @ApiPropertyOptional({
+    description: 'Мінімальна сума',
+    minimum: 0,
+    example: 500,
+  })
   @IsOptional()
   @Transform(toNumber)
   @Min(0, { message: 'Сума «від» не може бути від’ємною.' })
@@ -90,6 +118,11 @@ export class BaseExpenseFilterDto {
   })
   minAmount?: number;
 
+  @ApiPropertyOptional({
+    description: 'Максимальна сума',
+    minimum: 0,
+    example: 5000,
+  })
   @IsOptional()
   @Transform(toNumber)
   @IsNotLessThan('minAmount', {
@@ -101,6 +134,7 @@ export class BaseExpenseFilterDto {
   })
   maxAmount?: number;
 
+  @ApiPropertyOptional({ description: 'Пошук в описі без урахування регістру' })
   @IsOptional()
   @Transform(trimToUndefined)
   @MaxLength(100, {
@@ -112,6 +146,7 @@ export class BaseExpenseFilterDto {
 
 /** Фільтри, сортування й пагінація для /api/expenses. */
 export class ExpenseFilterDto extends BaseExpenseFilterDto {
+  @ApiPropertyOptional({ enum: EXPENSE_SORT_FIELDS, default: 'date' })
   @IsOptional()
   @Transform(trimToUndefined)
   @IsIn(EXPENSE_SORT_FIELDS, {
@@ -119,17 +154,24 @@ export class ExpenseFilterDto extends BaseExpenseFilterDto {
   })
   sort?: ExpenseSortField;
 
+  @ApiPropertyOptional({ enum: SORT_ORDERS, default: 'desc' })
   @IsOptional()
   @Transform(trimToUndefined)
   @IsIn(SORT_ORDERS, { message: 'Напрям сортування має бути asc або desc.' })
   order?: SortOrder;
 
+  @ApiPropertyOptional({ minimum: 1, default: DEFAULT_PAGE })
   @IsOptional()
   @Transform(toNumber)
   @Min(1, { message: 'Номер сторінки має бути не меншим за 1.' })
   @IsInt({ message: 'Номер сторінки має бути цілим числом.' })
   page?: number;
 
+  @ApiPropertyOptional({
+    minimum: 1,
+    maximum: MAX_LIMIT,
+    default: DEFAULT_LIMIT,
+  })
   @IsOptional()
   @Transform(toNumber)
   @Max(MAX_LIMIT, { message: 'Ліміт має бути від 1 до 100.' })
