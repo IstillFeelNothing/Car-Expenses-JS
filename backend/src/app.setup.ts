@@ -11,6 +11,7 @@ export function configureApp(app: INestApplication): void {
       transform: true,
       whitelist: true,
       forbidNonWhitelisted: true,
+      stopAtFirstError: true,
     }),
   );
   app.enableCors({ origin: 'http://localhost:5173' });
