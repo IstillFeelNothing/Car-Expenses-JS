@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
+  ApiError,
   getCars,
   getCategories,
   getCountries,
@@ -13,6 +14,7 @@ import {
 import { ExpensesTable } from './components/ExpensesTable'
 import { Filters } from './components/Filters'
 import { Pagination } from './components/Pagination'
+import { StatusMessage } from './components/StatusMessage'
 import { Summary } from './components/Summary'
 import { EMPTY_FILTERS, readQueryFromUrl, writeQueryToUrl } from './urlState'
 
@@ -20,12 +22,26 @@ function isAbortError(error: unknown): boolean {
   return error instanceof DOMException && error.name === 'AbortError'
 }
 
+function errorMessage(error: unknown): string {
+  return error instanceof ApiError
+    ? error.message
+    : 'Сталася неочікувана помилка. Спробуйте ще раз.'
+}
+
+type LoadState =
+  | { status: 'loading' }
+  | { status: 'success' }
+  | { status: 'error'; message: string }
+
 function App() {
   // Початковий стан береться з URL, тож фільтри переживають перезавантаження.
   const [query, setQuery] = useState<ExpenseQuery>(() =>
     readQueryFromUrl(window.location.search),
   )
   const [data, setData] = useState<ExpenseList | null>(null)
+  const [loadState, setLoadState] = useState<LoadState>({ status: 'loading' })
+  const [reloadKey, setReloadKey] = useState(0)
+  const [dictionaryError, setDictionaryError] = useState<string | null>(null)
   const [cars, setCars] = useState<Car[]>([])
   const [countries, setCountries] = useState<string[]>([])
   const [categories, setCategories] = useState<string[]>([])
@@ -35,7 +51,7 @@ function App() {
     const controller = new AbortController()
     const { signal } = controller
     const report = (error: unknown) => {
-      if (!isAbortError(error)) console.error(error)
+      if (!isAbortError(error)) setDictionaryError(errorMessage(error))
     }
     getCars(signal).then(setCars).catch(report)
     getCountries(signal).then(setCountries).catch(report)
@@ -52,13 +68,19 @@ function App() {
   // скасовується, щоб застаріла відповідь не перезаписала свіжу.
   useEffect(() => {
     const controller = new AbortController()
+    setLoadState({ status: 'loading' })
     getExpenses(query, controller.signal)
-      .then(setData)
+      .then((result) => {
+        setData(result)
+        setLoadState({ status: 'success' })
+      })
       .catch((error: unknown) => {
-        if (!isAbortError(error)) console.error(error)
+        if (isAbortError(error)) return
+        setData(null)
+        setLoadState({ status: 'error', message: errorMessage(error) })
       })
     return () => controller.abort()
-  }, [query])
+  }, [query, reloadKey])
 
   /** Будь-яка зміна фільтра повертає на першу сторінку. */
   const changeFilters = useCallback((patch: Partial<ExpenseFilters>) => {
@@ -104,21 +126,74 @@ function App() {
         onChange={changeFilters}
         onReset={resetFilters}
       />
+      {dictionaryError && (
+        <StatusMessage kind="error">
+          Не вдалося завантажити списки для фільтрів: {dictionaryError}
+        </StatusMessage>
+      )}
+
+      {loadState.status === 'error' && (
+        <StatusMessage
+          kind="error"
+          action={
+            <button
+              type="button"
+              className="button"
+              onClick={() => setReloadKey((key) => key + 1)}
+            >
+              Спробувати ще раз
+            </button>
+          }
+        >
+          {loadState.message}
+        </StatusMessage>
+      )}
+
+      {loadState.status === 'loading' && !data && (
+        <StatusMessage kind="loading">Завантаження…</StatusMessage>
+      )}
+
       {data && (
-        <>
+        <div className={`results${loadState.status === 'loading' ? ' is-loading' : ''}`}>
           <Summary total={data.total} totalAmount={data.totalAmount} />
-          <ExpensesTable
-            items={data.items}
-            sort={query.sort}
-            order={query.order}
-            onSort={changeSort}
-          />
-          <Pagination
-            page={query.page}
-            totalPages={Math.ceil(data.total / query.limit)}
-            onPageChange={changePage}
-          />
-        </>
+
+          {loadState.status === 'loading' && (
+            <StatusMessage kind="loading">Завантаження…</StatusMessage>
+          )}
+
+          {data.total === 0 ? (
+            <StatusMessage kind="empty">
+              Нічого не знайдено за цими фільтрами
+            </StatusMessage>
+          ) : data.items.length === 0 ? (
+            <StatusMessage
+              kind="empty"
+              action={
+                <button type="button" className="button" onClick={() => changePage(1)}>
+                  На першу сторінку
+                </button>
+              }
+            >
+              На цій сторінці записів немає
+            </StatusMessage>
+          ) : (
+            <ExpensesTable
+              items={data.items}
+              sort={query.sort}
+              order={query.order}
+              onSort={changeSort}
+            />
+          )}
+
+          {data.total > 0 && (
+            <Pagination
+              page={query.page}
+              totalPages={Math.ceil(data.total / query.limit)}
+              disabled={loadState.status === 'loading'}
+              onPageChange={changePage}
+            />
+          )}
+        </div>
       )}
     </main>
   )
