@@ -46,7 +46,7 @@ export class CarsService {
       qb.andWhere('c.country = :country', { country: filter.country });
     }
     if (filter.search !== undefined) {
-      qb.andWhere(`LOWER(c.name) LIKE :search ${LIKE_ESCAPE}`, {
+      qb.andWhere(`ULOWER(c.name) LIKE :search ${LIKE_ESCAPE}`, {
         search: likeContains(filter.search),
       });
     }
